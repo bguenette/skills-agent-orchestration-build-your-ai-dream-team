@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project Pulse</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="dashboard-shell">
+      <header class="dashboard-header">
+        <h1 class="dashboard-title">Project Pulse</h1>
+        <p class="dashboard-subtitle" id="dashboard-updated">
+          A clear view of what's moving across the team.
+        </p>
+        <ul class="dashboard-summary" aria-label="Project status summary">
+          <li class="summary-item">
+            <span class="summary-count" data-status-count="on-track">0</span>
+            <span class="summary-label">On track</span>
+          </li>
+          <li class="summary-item">
+            <span class="summary-count" data-status-count="at-risk">0</span>
+            <span class="summary-label">At risk</span>
+          </li>
+          <li class="summary-item">
+            <span class="summary-count" data-status-count="blocked">0</span>
+            <span class="summary-label">Blocked</span>
+          </li>
+          <li class="summary-item">
+            <span class="summary-count" data-status-count="paused">0</span>
+            <span class="summary-label">Paused</span>
+          </li>
+          <li class="summary-item">
+            <span class="summary-count" data-status-count="completed">0</span>
+            <span class="summary-label">Completed</span>
+          </li>
+        </ul>
+      </header>
+
+      <main class="dashboard" id="main">
+        <div class="dashboard-message is-loading" id="dashboard-message" role="status" aria-live="polite">
+          Loading projects…
+        </div>
+        <ul class="project-grid" id="project-grid" aria-label="Projects"></ul>
+      </main>
+    </div>
+
+    <script>
+      const statusLabels = {
+        "on-track": "On track",
+        "at-risk": "At risk",
+        blocked: "Blocked",
+        paused: "Paused",
+        completed: "Completed"
+      };
+      const priorityLabels = {
+        high: "High",
+        medium: "Medium",
+        low: "Low"
+      };
+      const knownStatuses = Object.keys(statusLabels);
+      const knownPriorities = Object.keys(priorityLabels);
+      const projectGrid = document.getElementById("project-grid");
+      const dashboardMessage = document.getElementById("dashboard-message");
+      const updatedLabel = document.getElementById("dashboard-updated");
+      const summaryCounts = new Map(
+        Array.from(document.querySelectorAll("[data-status-count]")).map((item) => [
+          item.dataset.statusCount,
+          item
+        ])
+      );
+
+      function toDisplayText(value, fallback) {
+        return typeof value === "string" && value.trim() ? value.trim() : fallback;
+      }
+
+      function normalizeValue(value) {
+        return typeof value === "string"
+          ? value.trim().toLowerCase().replace(/\s+/g, "-")
+          : "";
+      }
+
+      function statusDetails(value) {
+        const rawValue = toDisplayText(value, "Not set");
+        const normalized = normalizeValue(value);
+        const isKnown = knownStatuses.includes(normalized);
+
+        return {
+          className: isKnown ? normalized : "unknown",
+          label: isKnown ? statusLabels[normalized] : rawValue,
+          countKey: isKnown ? normalized : null
+        };
+      }
+
+      function priorityDetails(value) {
+        const rawValue = toDisplayText(value, "Not set");
+        const normalized = normalizeValue(value);
+        const isKnown = knownPriorities.includes(normalized);
+
+        return {
+          className: isKnown ? normalized : "unknown",
+          label: isKnown ? priorityLabels[normalized] : rawValue
+        };
+      }
+
+      function setMessage(state, text) {
+        dashboardMessage.className = `dashboard-message is-${state}`;
+        dashboardMessage.textContent = text;
+        dashboardMessage.hidden = false;
+      }
+
+      function createElement(tagName, className, text) {
+        const element = document.createElement(tagName);
+        if (className) {
+          element.className = className;
+        }
+        if (text !== undefined) {
+          element.textContent = text;
+        }
+        return element;
+      }
+
+      function createProjectCard(project, index, usedIds) {
+        const status = statusDetails(project.status);
+        const priority = priorityDetails(project.priority);
+        const requestedId = typeof project.id === "string" && project.id.trim()
+          ? project.id.trim()
+          : `project-${index + 1}`;
+        const safeId = requestedId.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
+          || `project-${index + 1}`;
+        let uniqueId = safeId;
+        let suffix = 2;
+        while (usedIds.has(uniqueId)) {
+          uniqueId = `${safeId}-${suffix}`;
+          suffix += 1;
+        }
+        usedIds.add(uniqueId);
+
+        const listItem = document.createElement("li");
+        const card = createElement(
+          "article",
+          `project-card status-${status.className} priority-${priority.className}`
+        );
+        card.setAttribute("aria-labelledby", `${uniqueId}-name`);
+
+        const cardHeader = createElement("header", "project-card-header");
+        cardHeader.append(
+          createElement("h2", "project-name", toDisplayText(project.name, "Untitled project")),
+          createElement("p", "project-owner", `Owner: ${toDisplayText(project.owner, "Not set")}`)
+        );
+
+        const badges = createElement("div", "project-badges");
+        badges.append(
+          createElement("span", `status-badge status-${status.className}`, status.label),
+          createElement("span", `priority-badge priority-${priority.className}`, `Priority: ${priority.label}`)
+        );
+
+        const projectName = cardHeader.querySelector(".project-name");
+        projectName.id = `${uniqueId}-name`;
+        card.append(cardHeader, badges);
+
+        if (typeof project.summary === "string" && project.summary.trim()) {
+          card.append(createElement("p", "project-summary", project.summary.trim()));
+        }
+
+        const activity = createElement("div", "project-activity");
+        activity.append(
+          createElement("h3", "project-activity-label", "Recent activity"),
+          createElement("p", "project-activity-text", toDisplayText(project.recentActivity, "No recent activity"))
+        );
+        card.append(activity);
+        listItem.append(card);
+        return { listItem, status };
+      }
+
+      function renderProjects(projects) {
+        projectGrid.replaceChildren();
+        for (const countElement of summaryCounts.values()) {
+          countElement.textContent = "0";
+        }
+
+        const counts = new Map();
+        const usedIds = new Set();
+        const cards = projects.map((project, index) => {
+          const safeProject = project && typeof project === "object" && !Array.isArray(project)
+            ? project
+            : {};
+          return createProjectCard(safeProject, index, usedIds);
+        });
+
+        for (const { listItem, status } of cards) {
+          projectGrid.append(listItem);
+          if (status.countKey) {
+            counts.set(status.countKey, (counts.get(status.countKey) || 0) + 1);
+          }
+        }
+        for (const [status, count] of counts) {
+          const countElement = summaryCounts.get(status);
+          if (countElement) {
+            countElement.textContent = String(count);
+          }
+        }
+
+        if (projects.length === 0) {
+          setMessage("empty", "No projects to show yet.");
+        } else {
+          dashboardMessage.hidden = true;
+        }
+      }
+
+      async function loadProjects() {
+        try {
+          const response = await fetch("project-data.json", { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error(`Project data request failed with status ${response.status}.`);
+          }
+
+          const data = await response.json();
+          if (!data || typeof data !== "object" || !Array.isArray(data.projects)) {
+            throw new TypeError("Invalid data format: expected a top-level projects array.");
+          }
+
+          if (typeof data.updatedAt === "string" && data.updatedAt.trim()) {
+            updatedLabel.textContent = `A clear view of what's moving across the team. Updated ${data.updatedAt.trim()}.`;
+          }
+          renderProjects(data.projects);
+        } catch (error) {
+          console.error("Unable to load Project Pulse project data:", error);
+          projectGrid.replaceChildren();
+          setMessage(
+            "error",
+            "Couldn't load project data. Start the dashboard with Run Project Pulse Dashboard."
+          );
+        }
+      }
+
+      loadProjects();
+    </script>
+  </body>
+</html>

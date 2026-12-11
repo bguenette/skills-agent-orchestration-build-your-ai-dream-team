@@ -1,0 +1,49 @@
+{
+  "updatedAt": "2026-12-11",
+  "projects": [
+    {
+      "id": "pulse-api",
+      "name": "Pulse API",
+      "owner": "Mona",
+      "status": "on-track",
+      "priority": "high",
+      "recentActivity": "Merged pagination support for the projects endpoint.",
+      "summary": "Backend service that powers the Project Pulse dashboard."
+    },
+    {
+      "id": "mobile-refresh",
+      "name": "Mobile Refresh",
+      "owner": "Jordan Lee",
+      "status": "at-risk",
+      "priority": "medium",
+      "recentActivity": "The accessibility review surfaced two navigation issues; the team is validating fixes with keyboard and screen-reader testing before the next release candidate.",
+      "summary": "Improves the contributor experience on phones and tablets."
+    },
+    {
+      "id": "data-pipeline",
+      "name": "Data Pipeline",
+      "owner": "Ari Patel",
+      "status": "blocked",
+      "priority": "high",
+      "recentActivity": "Waiting for the analytics team's updated event schema.",
+      "summary": "Moves product events into the shared reporting warehouse."
+    },
+    {
+      "id": "design-system",
+      "name": "Design System",
+      "owner": "Sam Rivera",
+      "status": "paused",
+      "priority": "low",
+      "recentActivity": "The component inventory is complete; work is paused until the platform migration decision."
+    },
+    {
+      "id": "docs-refresh",
+      "name": "Contributor Docs Refresh",
+      "owner": "Taylor Kim",
+      "status": "completed",
+      "priority": "medium",
+      "recentActivity": "Published the revised onboarding guide and archived outdated setup instructions.",
+      "summary": "Makes it easier for new contributors to get started."
+    }
+  ]
+}
